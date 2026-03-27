@@ -1,0 +1,620 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Anti-fraude — Banque (Hackathon)",
+    "description": "Documentation en français pour l'équipe et les intégrateurs. Temps réel : connectez un client Socket.IO sur la même origine que l'API (chemin /socket.io). L'événement serveur transaction:scored est émis après chaque analyse réussie ; le corps contient transactionId, userId, riskScore, status, reasons, requiresManualReview. Vous pouvez émettre côté client join_user avec l'UUID utilisateur pour rejoindre une salle (usage futur).",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Équipe backend"
+    }
+  },
+  "tags": [
+    {
+      "name": "Transactions",
+      "description": "Analyse anti-fraude et historique des transactions."
+    },
+    {
+      "name": "Authentification",
+      "description": "Connexion ou création de compte par numéro de téléphone."
+    },
+    {
+      "name": "Utilisateurs",
+      "description": "Données de démonstration et simulation de géolocalisation."
+    },
+    {
+      "name": "Temps réel",
+      "description": "Événements Socket.IO — voir la description générale de l'API ci-dessus."
+    }
+  ],
+  "servers": [
+    {
+      "url": "/",
+      "description": "Instance actuelle"
+    }
+  ],
+  "paths": {
+    "/transactions": {
+      "post": {
+        "tags": [
+          "Transactions",
+          "Temps réel"
+        ],
+        "summary": "Créer une transaction et l analyser",
+        "description": "Enregistre la transaction, appelle le moteur IA, applique les règles métier, puis émet transaction:scored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionCreateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Transaction créée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionAnalyzeResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Utilisateur introuvable."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Lister les transactions (paginé)",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TransactionStatus"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste paginée des transactions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Transaction"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "pageSize": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "filters": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/TransactionStatus"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "userId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions/{id}": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Détail d une transaction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Non trouvé."
+          }
+        }
+      }
+    },
+    "/auth/login-or-register": {
+      "post": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Connexion ou inscription",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginOrRegisterInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}/simulate-location": {
+      "post": {
+        "tags": [
+          "Utilisateurs"
+        ],
+        "summary": "Simuler la localisation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "location"
+                ],
+                "properties": {
+                  "location": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Coordonnées mises à jour."
+          }
+        }
+      }
+    },
+    "/users/seed-demo": {
+      "post": {
+        "tags": [
+          "Utilisateurs"
+        ],
+        "summary": "Seed démo utilisateurs et transactions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/transactions/statuses": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Lister les statuts de transaction",
+        "responses": {
+          "200": {
+            "description": "Valeurs de statut supportées.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statuses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TransactionStatus"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ml/retrain": {
+      "post": {
+        "tags": [
+          "Temps réel"
+        ],
+        "summary": "Déclencher le re-entrainement IA",
+        "description": "Endpoint appelé depuis le frontend (bouton admin / ops) pour déclencher un réentrainement distant via ML_RETRAIN_URL ou ML_SERVICE_URL/retrain.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "initiatedBy": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Réentrainement déclenché.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "remote"
+                      ]
+                    },
+                    "endpoint": {
+                      "type": "string"
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "upstream": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur de déclenchement."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TypeCompte": {
+        "type": "string",
+        "enum": [
+          "ETUDIANT",
+          "CLASSIQUE",
+          "PREMIUM",
+          "BUSINESS"
+        ],
+        "description": "Code ML segment_client : 0 étudiant, 1 classique, 2 premium, 3 business."
+      },
+      "TransactionStatus": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "VERIFY",
+          "BLOCK"
+        ]
+      },
+      "LoginOrRegisterInput": {
+        "type": "object",
+        "required": [
+          "phoneNumber"
+        ],
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "pattern": "^\\+\\d{8,15}$"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "UserPublic": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "accountType": {
+            "$ref": "#/components/schemas/TypeCompte"
+          },
+          "riskScore": {
+            "type": "integer"
+          }
+        }
+      },
+      "TransactionCreateInput": {
+        "type": "object",
+        "required": [
+          "userId",
+          "accountType",
+          "montantMoyenClient",
+          "typeTransaction",
+          "canalTransaction",
+          "amount",
+          "devise",
+          "transactionInternationale",
+          "latitude",
+          "longitude",
+          "typeAppareil",
+          "typeReseau",
+          "nouvelAppareil",
+          "nouvelleLocalisation",
+          "nbTransactions1h",
+          "nbTransactions24h",
+          "ratioEcartMontant"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "accountType": {
+            "$ref": "#/components/schemas/TypeCompte"
+          },
+          "montantMoyenClient": {
+            "type": "number"
+          },
+          "typeTransaction": {
+            "type": "string",
+            "enum": [
+              "TRANSFERT",
+              "RETRAIT",
+              "DEPOT",
+              "PAIEMENT"
+            ]
+          },
+          "canalTransaction": {
+            "type": "string",
+            "enum": [
+              "MOBILE",
+              "USSD",
+              "WEB",
+              "POS",
+              "GAB",
+              "AGENCE"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "devise": {
+            "type": "string",
+            "enum": [
+              "CDF",
+              "USD"
+            ]
+          },
+          "paysDestination": {
+            "type": "string",
+            "nullable": true
+          },
+          "villeOrigine": {
+            "type": "string",
+            "nullable": true
+          },
+          "villeDestination": {
+            "type": "string",
+            "nullable": true
+          },
+          "transactionInternationale": {
+            "type": "boolean"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "typeAppareil": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "WEB",
+              "FEATURE_PHONE"
+            ]
+          },
+          "typeReseau": {
+            "type": "string",
+            "enum": [
+              "G2",
+              "G3",
+              "G4",
+              "WIFI"
+            ]
+          },
+          "nouvelAppareil": {
+            "type": "boolean"
+          },
+          "nouvelleLocalisation": {
+            "type": "boolean"
+          },
+          "nbTransactions1h": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nbTransactions24h": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ratioEcartMontant": {
+            "type": "number",
+            "minimum": 0
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TransactionAnalyzeResult": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string"
+          },
+          "riskScore": {
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requiresManualReview": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "accountType": {
+            "$ref": "#/components/schemas/TypeCompte"
+          },
+          "riskScore": {
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          }
+        }
+      }
+    }
+  }
+}

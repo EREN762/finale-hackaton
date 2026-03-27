@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionStatus {
+  OK
+  VERIFY
+  BLOCK
+  VERIFIED_BY_USER
+  FRAUD_CONFIRMED
+}
+
+enum OtpType {
+  LOGIN
+  TRANSACTION
+}
+
+enum DisputeStatus {
+  OPEN
+  INVESTIGATING
+  CONFIRMED
+  REJECTED
+  RESOLVED
+}
+
+enum TypeCompte {
+  ETUDIANT
+  CLASSIQUE
+  PREMIUM
+  BUSINESS
+}
+
+enum TypeTransaction {
+  TRANSFERT
+  RETRAIT
+  DEPOT
+  PAIEMENT
+}
+
+enum CanalTransaction {
+  MOBILE
+  USSD
+  WEB
+  POS
+  GAB
+  AGENCE
+}
+
+enum Devise {
+  CDF
+  USD
+}
+
+enum TypeAppareil {
+  ANDROID
+  IOS
+  WEB
+  FEATURE_PHONE
+}
+
+enum TypeReseau {
+  G2
+  G3
+  G4
+  WIFI
+}
+
+model User {
+  id            String         @id @default(uuid())
+  name          String?
+  email         String?
+  phoneNumber   String         @unique
+  riskScore     Int            @default(0)
+  typeCompte    TypeCompte     @default(CLASSIQUE)
+  montantMoyenCDF Float        @default(0)
+  montantMoyenUSD Float        @default(0)
+  latitude      Float?
+  longitude     Float?
+  pays          String?
+  ville         String?
+  locationUpdatedAt DateTime?
+  accountFrozen   Boolean      @default(false)
+  frozenAt        DateTime?
+  frozenReason    String?
+  createdAt     DateTime       @default(now())
+
+  transactions       Transaction[]
+  otps               Otp[]
+  disputes           Dispute[]
+  travelDeclarations TravelDeclaration[]
+}
+
+model Transaction {
+  id String @id @default(uuid())
+
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+
+  typeCompte           TypeCompte
+  montantMoyenClient   Float
+
+  typeTransaction          TypeTransaction
+  canalTransaction         CanalTransaction
+  amount                   Float
+  devise                   Devise
+  paysDestination          String?
+  villeOrigine             String?
+  villeDestination         String?
+  transactionInternationale Boolean
+
+  latitude              Float
+  longitude             Float
+
+  typeAppareil          TypeAppareil
+  typeReseau            TypeReseau
+  nouvelAppareil        Boolean
+  nouvelleLocalisation  Boolean
+
+  nbTransactions1h      Int
+  nbTransactions24h     Int
+  ratioEcartMontant     Float
+
+  riskScore             Int
+  aiResponseTimeMs      Int              @default(0)
+  status                TransactionStatus
+  reasons               Json
+  requiresManualReview  Boolean
+
+  ipAddress             String?
+  deviceFingerprint     String?
+  userAgent             String?
+
+  timestamp             DateTime @default(now())
+  createdAt             DateTime @default(now())
+
+  disputes              Dispute[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Dispute {
+  id              String        @id @default(uuid())
+  transactionId   String
+  transaction     Transaction   @relation(fields: [transactionId], references: [id])
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  reason          String
+  description     String?
+  status          DisputeStatus @default(OPEN)
+  resolution      String?
+  resolvedBy      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([transactionId])
+  @@index([status])
+}
+
+model TravelDeclaration {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  destination String
+  pays        String?
+  latitude    Float
+  longitude   Float
+  startDate   DateTime
+  endDate     DateTime
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, active])
+  @@index([endDate])
+}
+
+model Otp {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  code      String
+  type      OtpType
+  targetId  String?
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, type])
+}

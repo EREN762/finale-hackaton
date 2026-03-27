@@ -1,0 +1,26 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const cors_1 = __importDefault(require("cors"));
+const express_1 = __importDefault(require("express"));
+const transactions_routes_1 = require("./routes/transactions.routes");
+const auth_routes_1 = require("./routes/auth.routes");
+const users_routes_1 = require("./routes/users.routes");
+const ml_routes_1 = require("./routes/ml.routes");
+const config_routes_1 = require("./routes/config.routes");
+const error_middleware_1 = require("./middlewares/error.middleware");
+const swagger_1 = require("./docs/swagger");
+const publicApi_1 = require("./config/publicApi");
+const app = (0, express_1.default)();
+app.use((0, cors_1.default)());
+app.use(express_1.default.json({ limit: "1mb" }));
+(0, swagger_1.mountSwagger)(app, publicApi_1.API_PREFIX);
+app.use(publicApi_1.API_PREFIX, transactions_routes_1.transactionsRouter);
+app.use(publicApi_1.API_PREFIX, auth_routes_1.authRouter);
+app.use(publicApi_1.API_PREFIX, users_routes_1.usersRouter);
+app.use(publicApi_1.API_PREFIX, ml_routes_1.mlRouter);
+app.use(publicApi_1.API_PREFIX, config_routes_1.configRouter);
+app.use(error_middleware_1.errorMiddleware);
+exports.default = app;

@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.mlRouter = void 0;
+const express_1 = require("express");
+const ml_controller_1 = require("../controllers/ml.controller");
+const RlRetrainService_1 = require("../services/ai/RlRetrainService");
+exports.mlRouter = (0, express_1.Router)();
+const timeout = Number.parseInt(process.env.ML_RETRAIN_TIMEOUT_MS ?? "120000", 10);
+const retrainService = new RlRetrainService_1.RlRetrainService(Number.isFinite(timeout) && timeout > 0 ? timeout : 120000);
+const controller = (0, ml_controller_1.createMlController)(retrainService);
+exports.mlRouter.post("/ml/retrain", controller.retrain);

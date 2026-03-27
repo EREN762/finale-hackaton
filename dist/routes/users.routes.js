@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.usersRouter = void 0;
+const express_1 = require("express");
+const prisma_1 = require("../config/prisma");
+const GeoService_1 = require("../services/GeoService");
+const UserService_1 = require("../services/UserService");
+const users_controller_1 = require("../controllers/users.controller");
+exports.usersRouter = (0, express_1.Router)();
+const geoService = new GeoService_1.GeoService(prisma_1.prisma);
+const userService = new UserService_1.UserService(prisma_1.prisma, geoService);
+const controller = (0, users_controller_1.createUsersController)({ geoService, userService });
+exports.usersRouter.post("/users/:id/simulate-location", controller.simulateLocation);
+exports.usersRouter.post("/users/seed-demo", controller.seedDemoUsers);

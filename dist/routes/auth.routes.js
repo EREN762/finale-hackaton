@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.authRouter = void 0;
+const express_1 = require("express");
+const prisma_1 = require("../config/prisma");
+const AuthService_1 = require("../services/AuthService");
+const auth_controller_1 = require("../controllers/auth.controller");
+exports.authRouter = (0, express_1.Router)();
+const authService = new AuthService_1.AuthService(prisma_1.prisma);
+const controller = (0, auth_controller_1.createAuthController)(authService);
+exports.authRouter.post("/auth/login-or-register", controller.loginOrRegister);
